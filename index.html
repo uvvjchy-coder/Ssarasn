@@ -199,13 +199,21 @@
       synthTimer = setTimeout(stopAdhan, (t - audioCtx.currentTime) * 1000 + 300);
     }
     function triggerAdhan(label) {
-      stopAdhan();
-      document.getElementById('btnStopSound').classList.remove('hidden');
-      const url = (document.getElementById('customAudioUrl').value || '').trim();
-      if (url) { activeAudio = new Audio(url); activeAudio.onended = stopAdhan; activeAudio.play().catch(playSynth); } else { playSynth(); }
-      if ('Notification' in window && Notification.permission === 'granted') new Notification(`Adhan — ${label}`, { body: currentCity().name });
-      showToast(`Adhan: ${label}`);
-    }
+  stopAdhan();
+  document.getElementById('btnStopSound').classList.remove('hidden');
+  const url = (document.getElementById('customAudioUrl').value || '').trim() || './audio/adhan.mp3';
+  const audioEl = document.getElementById('adhanAudio');
+  activeAudio = audioEl || new Audio(url);
+  activeAudio.src = url;
+  activeAudio.currentTime = 0;
+  activeAudio.onended = stopAdhan;
+  activeAudio.play().catch(playSynth);
+  if ('Notification' in window && Notification.permission === 'granted') {
+    new Notification(`Adhan - ${label}`, { body: 'Prayer time' });
+  }
+  showToast(`Adhan: ${label}`);
+}
+
     function getCityNow(city) {
       const now = new Date();
       const parts = new Intl.DateTimeFormat('en-CA', { timeZone: city.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(now);
