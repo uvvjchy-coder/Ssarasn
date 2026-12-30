@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#064e3b" />
+  <title>Kurdistan Adhan — كوردستان ئەزان</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            kurdish: ['"Noto Naskh Arabic"', 'Inter', 'serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background: radial-gradient(circle at 15% 0%, rgba(16,185,129,.16), transparent 45%), radial-gradient(circle at 85% 10%, rgba(234,179,8,.11), transparent 40%), #070d11;
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+  </style>
+</head>
+<body class="antialiased pb-16">
+  <div class="max-w-xl mx-auto px-4 pt-5 space-y-4">
+    <header class="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+      <div>
+        <p class="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold">Prayer Times & Mosque Sound</p>
+        <h1 class="text-xl font-extrabold text-white">Kurdistan Adhan</h1>
+        <p class="font-kurdish text-sm text-amber-300">کوردستان ئەزان</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnTestSound" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Test Adhan</button>
+        <button id="btnStopSound" class="hidden px-3 py-2 rounded-xl bg-rose-600/30 border border-rose-400/50 text-rose-200 text-xs font-semibold">Stop</button>
+      </div>
+    </header>
+    <section class="glass-card rounded-3xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <label for="citySelect" class="text-xs uppercase tracking-wider text-slate-300 font-semibold">Select City</label>
+        <span id="regionBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30"></span>
+      </div>
+      <select id="citySelect" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3.5 py-2.5 text-sm text-white"></select>
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span id="cityCoords"></span>
+        <span id="syncStatus" class="text-emerald-300">Syncing...</span>
+      </div>
+    </section>
+    <section class="glass-card rounded-3xl p-5 border-emerald-500/30 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs uppercase tracking-wider text-emerald-300 font-semibold">Next Prayer</span>
+        <span id="clockNow" class="text-xs tabular-nums text-slate-300"></span>
+      </div>
+      <div class="flex items-baseline justify-between gap-3">
+        <div>
+          <h2 id="nextName" class="text-2xl font-extrabold text-white">—</h2>
+          <p id="nextKurdish" class="font-kurdish text-base text-amber-300"></p>
+        </div>
+        <div class="text-right">
+          <div id="countdown" class="text-2xl font-extrabold tabular-nums text-emerald-300">--:--:--</div>
+          <div id="nextTime" class="text-xs tabular-nums text-slate-400"></div>
+        </div>
+      </div>
+    </section>
+    <section class="glass-card rounded-3xl p-4 space-y-2.5">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-sm font-bold text-white">Today's Prayers</h3>
+        <span id="dateLabel" class="text-xs text-slate-400"></span>
+      </div>
+      <div id="prayerRows" class="space-y-2"></div>
+    </section>
+    <section class="glass-card rounded-3xl p-4 space-y-3">
+      <h3 class="text-sm font-bold text-white">Mosque Sound & Alerts</h3>
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium text-slate-100">Browser Notifications</p>
+          <p class="text-xs text-slate-400">Alerts while the app is open</p>
+        </div>
+        <button id="btnNotify" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300">Enable</button>
+      </div>
+      <input id="customAudioUrl" type="url" placeholder="Optional Adhan MP3 URL" class="w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-white" />
+    </section>
+  </div>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 border border-emerald-400/50 text-xs text-emerald-200"></div>
+  <script>
+    const CITIES = [
+      { id: 'erbil', name: 'Erbil (Hewlêr)', ku: 'هەولێر', region: 'Bashur', lat: 36.1911, lon: 44.0092, tz: 'Asia/Baghdad' },
+      { id: 'sulaymaniyah', name: 'Sulaymaniyah', ku: 'سلێمانی', region: 'Bashur', lat: 35.5613, lon: 45.4308, tz: 'Asia/Baghdad' },
+      { id: 'duhok', name: 'Duhok', ku: 'دهۆک', region: 'Bashur', lat: 36.8669, lon: 42.9503, tz: 'Asia/Baghdad' },
+      { id: 'kirkuk', name: 'Kirkuk', ku: 'کەرکووک', region: 'Bashur', lat: 35.4681, lon: 44.3922, tz: 'Asia/Baghdad' },
+      { id: 'halabja', name: 'Halabja', ku: 'هەڵەبجە', region: 'Bashur', lat: 35.1778, lon: 45.9861, tz: 'Asia/Baghdad' },
+      { id: 'zakho', name: 'Zakho', ku: 'زاخۆ', region: 'Bashur', lat: 37.1436, lon: 42.6858, tz: 'Asia/Baghdad' },
+      { id: 'soran', name: 'Soran', ku: 'سۆران', region: 'Bashur', lat: 36.6531, lon: 44.5444, tz: 'Asia/Baghdad' },
+      { id: 'kalar', name: 'Kalar', ku: 'کەلار', region: 'Bashur', lat: 34.6269, lon: 45.3247, tz: 'Asia/Baghdad' },
+      { id: 'ranya', name: 'Ranya', ku: 'ڕانیە', region: 'Bashur', lat: 36.2564, lon: 44.8836, tz: 'Asia/Baghdad' },
+      { id: 'mahabad', name: 'Mahabad', ku: 'مەهاباد', region: 'Rojhelat', lat: 36.7631, lon: 45.7222, tz: 'Asia/Tehran' },
+      { id: 'sanandaj', name: 'Sanandaj (Sine)', ku: 'سنە', region: 'Rojhelat', lat: 35.3144, lon: 46.9988, tz: 'Asia/Tehran' },
+      { id: 'kermanshah', name: 'Kermanshah', ku: 'کرماشان', region: 'Rojhelat', lat: 34.3142, lon: 47.0650, tz: 'Asia/Tehran' },
+      { id: 'urmia', name: 'Urmia (Wrmê)', ku: 'ورمێ', region: 'Rojhelat', lat: 37.5527, lon: 45.0761, tz: 'Asia/Tehran' },
+      { id: 'marivan', name: 'Marivan', ku: 'مەریوان', region: 'Rojhelat', lat: 35.5269, lon: 46.1761, tz: 'Asia/Tehran' },
+      { id: 'diyarbakir', name: 'Diyarbakır (Amed)', ku: 'ئامەد', region: 'Bakur', lat: 37.9144, lon: 40.2306, tz: 'Europe/Istanbul' },
+      { id: 'van', name: 'Van', ku: 'وان', region: 'Bakur', lat: 38.4891, lon: 43.4089, tz: 'Europe/Istanbul' },
+      { id: 'mardin', name: 'Mardin (Mêrdîn)', ku: 'مێردین', region: 'Bakur', lat: 37.3212, lon: 40.7245, tz: 'Europe/Istanbul' },
+      { id: 'batman', name: 'Batman (Êlih)', ku: 'ئێلح', region: 'Bakur', lat: 37.8812, lon: 41.1351, tz: 'Europe/Istanbul' },
+      { id: 'qamishli', name: 'Qamishli', ku: 'قامیشلۆ', region: 'Rojava', lat: 37.0522, lon: 41.2314, tz: 'Asia/Damascus' },
+      { id: 'kobani', name: 'Kobani', ku: 'کۆبانێ', region: 'Rojava', lat: 36.8906, lon: 38.3536, tz: 'Asia/Damascus' },
+      { id: 'hasakah', name: 'Hasakah', ku: 'حەسەکە', region: 'Rojava', lat: 36.5024, lon: 40.7477, tz: 'Asia/Damascus' },
+    ];
+    const PRAYERS = [
+      { key: 'Fajr', en: 'Fajr', ku: 'بەیانی' },
+      { key: 'Dhuhr', en: 'Dhuhr', ku: 'نیوەڕۆ' },
+      { key: 'Asr', en: 'Asr', ku: 'عەسر' },
+      { key: 'Maghrib', en: 'Maghrib', ku: 'ئێوارە' },
+      { key: 'Isha', en: 'Isha', ku: 'عیشا' },
+    ];
+    const state = { cityId: 'erbil', enabled: { Fajr: true, Dhuhr: true, Asr: true, Maghrib: true, Isha: true }, customAudioUrl: '', timings: null, firedToday: {} };
+    try { Object.assign(state, JSON.parse(localStorage.getItem('kurdistan_adhan_v1') || 'null') || {}); } catch (_) {}
+    const saveState = () => { try { localStorage.setItem('kurdistan_adhan_v1', JSON.stringify({ cityId: state.cityId, enabled: state.enabled, customAudioUrl: state.customAudioUrl, firedToday: state.firedToday })); } catch (_) {} };
+    const currentCity = () => CITIES.find(c => c.id === state.cityId) || CITIES[0];
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(showToast._t); showToast._t = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    const toRad = d => d * Math.PI / 180;
+    const toDeg = r => r * 180 / Math.PI;
+    function getOffsetHours(tz, date) {
+      const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(date);
+      const m = Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
+      return (Date.UTC(m.year, m.month - 1, m.day, m.hour === 24 ? 0 : m.hour, m.minute, m.second) - date.getTime()) / 3600000;
+    }
+    function computeFallbackTimings(city, date = new Date()) {
+      const doy = Math.floor((date - new Date(Date.UTC(date.getUTCFullYear(), 0, 0))) / 86400000);
+      const tzOff = getOffsetHours(city.tz, date);
+      const jd = doy - 79.436 + 0.25 * Math.sin(toRad((doy - 1) * 0.9856));
+      const eq = 4 * (0.000075 + 0.001868 * Math.cos(jd) - 0.032077 * Math.sin(jd) - 0.014615 * Math.cos(2 * jd) - 0.040849 * Math.sin(2 * jd));
+      const decl = toRad(0.006918 - 0.399912 * Math.cos(jd) + 0.070257 * Math.sin(jd) - 0.006758 * Math.cos(2 * jd) + 0.000907 * Math.sin(2 * jd));
+      const lat = toRad(city.lat);
+      const noon = 12 + tzOff - city.lon / 15 - eq / 60;
+      const ha = a => toDeg(Math.acos(Math.max(-1, Math.min(1, (Math.cos(toRad(90 + a)) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl)))))) / 15;
+      const fmt = h => { const t = ((h % 24) + 24) % 24; const hr = Math.floor(t); const mn = Math.round((t - hr) * 60); return `${String((hr + (mn === 60 ? 1 : 0)) % 24).padStart(2, '0')}:${String(mn % 60).padStart(2, '0')}`; };
+      const asrAlt = toDeg(Math.atan(1 / (1 + Math.tan(Math.abs(lat - decl)))));
+      const asrHa = toDeg(Math.acos(Math.max(-1, Math.min(1, (Math.sin(toRad(asrAlt)) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl)))))) / 15;
+      return { Fajr: fmt(noon - ha(18)), Dhuhr: fmt(noon + 0.03), Asr: fmt(noon + asrHa), Maghrib: fmt(noon + ha(0.833)), Isha: fmt(noon + ha(17)) };
+    }
+    async function fetchTimings(city) {
+      const syncEl = document.getElementById('syncStatus');
+      syncEl.textContent = 'Syncing...';
+      try {
+        const now = new Date();
+        const url = `https://api.aladhan.com/v1/timings/${String(now.getDate()).padStart(2,'0')}-${String(now.getMonth()+1).padStart(2,'0')}-${now.getFullYear()}?latitude=${city.lat}&longitude=${city.lon}&method=3&timezonestring=${encodeURIComponent(city.tz)}`;
+        const res = await fetch(url);
+        const t = (await res.json())?.data?.timings;
+        if (!t) throw new Error();
+        state.timings = { Fajr: t.Fajr.slice(0,5), Dhuhr: t.Dhuhr.slice(0,5), Asr: t.Asr.slice(0,5), Maghrib: t.Maghrib.slice(0,5), Isha: t.Isha.slice(0,5) };
+        syncEl.textContent = 'Live API';
+      } catch (_) {
+        state.timings = computeFallbackTimings(city);
+        syncEl.textContent = 'Offline Calc';
+      }
+      renderPrayers();
+    }
+    let activeAudio = null, synthTimer = null, audioCtx = null;
+    function stopAdhan() {
+      if (activeAudio) { activeAudio.pause(); activeAudio.currentTime = 0; activeAudio = null; }
+      clearTimeout(synthTimer);
+      if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; }
+      document.getElementById('btnStopSound').classList.add('hidden');
+    }
+    function playSynth() {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      const notes = [293.66, 329.63, 392, 440, 392, 329.63, 293.66, 392, 440, 523.25, 440, 392];
+      let t = audioCtx.currentTime + 0.05;
+      notes.forEach((f, i) => {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(f, t);
+        const d = i % 4 === 3 ? 1.15 : 0.7;
+        g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.14, t + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+        osc.connect(g).connect(audioCtx.destination); osc.start(t); osc.stop(t + d + 0.05);
+        t += d * 0.92;
+      });
+      synthTimer = setTimeout(stopAdhan, (t - audioCtx.currentTime) * 1000 + 300);
+    }
+    function triggerAdhan(label) {
+      stopAdhan();
+      document.getElementById('btnStopSound').classList.remove('hidden');
+      const url = (document.getElementById('customAudioUrl').value || '').trim();
+      if (url) { activeAudio = new Audio(url); activeAudio.onended = stopAdhan; activeAudio.play().catch(playSynth); } else { playSynth(); }
+      if ('Notification' in window && Notification.permission === 'granted') new Notification(`Adhan — ${label}`, { body: currentCity().name });
+      showToast(`Adhan: ${label}`);
+    }
+    function getCityNow(city) {
+      const now = new Date();
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: city.tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).formatToParts(now);
+      const m = Object.fromEntries(parts.filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
+      const h = m.hour === '24' ? '00' : m.hour;
+      return { dateKey: `${m.year}-${m.month}-${m.day}`, sec: Number(h)*3600 + Number(m.minute)*60 + Number(m.second), clock: `${h}:${m.minute}:${m.second}`, dateStr: new Intl.DateTimeFormat('en-US', { timeZone: city.tz, weekday: 'short', month: 'short', day: 'numeric' }).format(now) };
+    }
+    function renderPrayers() {
+      const city = currentCity();
+      document.getElementById('regionBadge').textContent = city.region;
+      document.getElementById('cityCoords').textContent = `${city.lat.toFixed(2)}°N, ${city.lon.toFixed(2)}°E • ${city.tz}`;
+      if (!state.timings) return;
+      const info = getCityNow(city);
+      document.getElementById('dateLabel').textContent = info.dateStr;
+      document.getElementById('clockNow').textContent = info.clock;
+      const list = PRAYERS.map(p => { const [hh, mm] = state.timings[p.key].split(':').map(Number); return { ...p, timeStr: state.timings[p.key], sec: hh*3600 + mm*60 }; });
+      let next = list.find(p => p.sec > info.sec);
+      const rem = next ? next.sec - info.sec : (86400 - info.sec) + list[0].sec;
+      if (!next) next = list[0];
+      document.getElementById('nextName').textContent = next.en;
+      document.getElementById('nextKurdish').textContent = next.ku;
+      document.getElementById('nextTime').textContent = next.timeStr;
+      document.getElementById('countdown').textContent = `${String(Math.floor(rem/3600)).padStart(2,'0')}:${String(Math.floor((rem%3600)/60)).padStart(2,'0')}:${String(rem%60).padStart(2,'0')}`;
+      const box = document.getElementById('prayerRows'); box.innerHTML = '';
+      list.forEach(p => {
+        const row = document.createElement('div');
+        row.className = `flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${p.key === next.key ? 'bg-emerald-500/15 border-emerald-400/50' : 'bg-slate-900/70 border-slate-800'}`;
+        row.innerHTML = `<div><span class="font-semibold text-sm text-white">${p.en}</span><span class="font-kurdish text-xs text-amber-300 ml-2">${p.ku}</span></div><div class="flex items-center gap-3"><span class="tabular-nums text-sm font-bold text-emerald-200">${p.timeStr}</span><input type="checkbox" ${state.enabled[p.key] !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-500" /></div>`;
+        row.querySelector('input').addEventListener('change', e => { state.enabled[p.key] = e.target.checked; saveState(); });
+        box.appendChild(row);
+      });
+      list.forEach(p => {
+        const k = `${info.dateKey}_${city.id}_${p.key}`;
+        if (state.enabled[p.key] !== false && info.sec >= p.sec && info.sec <= p.sec + 2 && !state.firedToday[k]) { state.firedToday[k] = true; saveState(); triggerAdhan(`${p.en} (${p.ku})`); }
+      });
+    }
+    const sel = document.getElementById('citySelect');
+    CITIES.forEach(c => { const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.name} — ${c.ku} (${c.region})`; sel.appendChild(o); });
+    sel.value = state.cityId;
+    document.getElementById('customAudioUrl').value = state.customAudioUrl || '';
+    sel.addEventListener('change', () => { state.cityId = sel.value; saveState(); fetchTimings(currentCity()); });
+    document.getElementById('customAudioUrl').addEventListener('change', e => { state.customAudioUrl = e.target.value.trim(); saveState(); });
+    document.getElementById('btnTestSound').addEventListener('click', () => triggerAdhan('Test Call'));
+    document.getElementById('btnStopSound').addEventListener('click', stopAdhan);
+    document.getElementById('btnNotify').addEventListener('click', async () => {
+      if (!('Notification' in window)) return showToast('Not supported');
+      showToast((await Notification.requestPermission()) === 'granted' ? 'Notifications enabled' : 'Blocked');
+    });
+    fetchTimings(currentCity());
+    setInterval(renderPrayers, 1000);
+    setInterval(() => fetchTimings(currentCity()), 3600000);
+  </script>
+</body>
+</html>
